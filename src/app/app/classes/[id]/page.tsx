@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AddAssignment, AssignmentTable } from "@/components/assignments";
 import { HBar } from "@/components/charts";
 import { CourseForm } from "@/components/course-form";
@@ -12,7 +12,7 @@ import { useData } from "@/lib/data";
 import { MONTHS, shortDate, weekStart } from "@/lib/dates";
 import { useNow } from "@/lib/hooks/use-now";
 import { useTimer } from "@/lib/timer-context";
-import { courseGrade, formatHours, overdue, totalHours, upcoming, weekHours } from "@/lib/stats";
+import { courseGrade, formatHours, overdue, plural, totalHours, unitWord, upcoming, weekHours } from "@/lib/stats";
 
 export default function ClassPage() {
   const { id } = useParams<{ id: string }>();
@@ -21,6 +21,12 @@ export default function ClassPage() {
   const now = useNow();
   const [editing, setEditing] = useState(false);
   const c = data.courses.find((x) => x.id === id);
+  const { prefer } = timer;
+  const exists = !!c;
+  // An idle timer follows the class being viewed, so the header timer starts it.
+  useEffect(() => {
+    if (exists) prefer(id);
+  }, [exists, id, prefer]);
 
   if (!c)
     return (
@@ -60,9 +66,9 @@ export default function ClassPage() {
             </div>
             <div className="v">
               {formatHours(weekHours(data.sessions, now, 0, c.id))}
-              <small>hours</small>
+              <small>{unitWord(formatHours(weekHours(data.sessions, now, 0, c.id)), "hour")}</small>
             </div>
-            <div className="foot">{formatHours(totalHours(data.sessions, c.id))} hours in total</div>
+            <div className="foot">{plural(formatHours(totalHours(data.sessions, c.id)), "hour")} in total</div>
           </div>
           <div className="card kpi">
             <div className="h">
@@ -95,7 +101,7 @@ export default function ClassPage() {
         <div className="grid row-eq">
           <div className="card">
             <div className="ch">
-              <h3>Weekly hours</h3>
+              <h2>Weekly hours</h2>
               <button className="btn sm" onClick={() => (running ? timer.pause() : timer.start(c.id))} disabled={timer.state.running && !running}>
                 <Icon name={running ? "pause" : "play"} />
                 {running ? "Pause timer" : "Study now"}
@@ -106,7 +112,7 @@ export default function ClassPage() {
             ))}
           </div>
           <div className="card">
-            <h3 style={{ marginBottom: 8 }}>Class info</h3>
+            <h2 style={{ marginBottom: 8 }}>Class info</h2>
             <ul className="lst">
               <li>
                 <span>Instructor</span>
@@ -135,7 +141,7 @@ export default function ClassPage() {
         </div>
 
         <section className="card">
-          <h3 style={{ marginBottom: 10 }}>Assignments and exams</h3>
+          <h2 style={{ marginBottom: 10 }}>Assignments and exams</h2>
           <AssignmentTable list={list} now={now} />
         </section>
         <AddAssignment courseId={c.id} />

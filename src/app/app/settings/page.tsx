@@ -47,8 +47,8 @@ export default function SettingsPage() {
     <>
       <PageHeader title="Settings" />
       <div className="grid row-eq">
-        <form className="card form" onSubmit={submit}>
-          <h3>Profile and semester</h3>
+        <form className="card form" onSubmit={submit} noValidate>
+          <h2>Profile and semester</h2>
           <label>
             Name
             <input name="name" defaultValue={p.display_name} maxLength={80} autoComplete="name" />
@@ -59,7 +59,7 @@ export default function SettingsPage() {
           </label>
           <label>
             Weekly study goal (hours)
-            <input name="goal" type="number" min={1} max={100} step={0.5} defaultValue={p.weekly_goal_hours} required />
+            <input name="goal" type="number" min={1} max={100} step={0.1} inputMode="decimal" defaultValue={p.weekly_goal_hours} required />
           </label>
           <div className="two">
             <label>
@@ -71,14 +71,18 @@ export default function SettingsPage() {
               <input name="term_end" type="date" defaultValue={p.term_end ?? ""} />
             </label>
           </div>
-          {error && <p className="err">{error}</p>}
+          {error && (
+            <p className="err" role="alert">
+              {error}
+            </p>
+          )}
           <div>
             <button className="btn">Save</button>
           </div>
         </form>
 
         <div className="card form">
-          <h3>Account</h3>
+          <h2>Account</h2>
           {storeKind === "local" ? (
             <p className="note">Local mode: there are no accounts on this copy of the app, and your data is saved in this browser only.</p>
           ) : (

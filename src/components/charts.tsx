@@ -13,8 +13,8 @@ export function WeekBars({ thisWeek, lastWeek }: { thisWeek: number[]; lastWeek:
       {WEEKDAYS.map((d, i) => (
         <div className="bcol" key={d}>
           <div className="bpair">
-            <i className="b2" style={{ height: `${(lastWeek[i] / max) * 100}%` }} title={`Last week: ${formatHours(lastWeek[i])} h`} />
-            <i style={{ height: `${(thisWeek[i] / max) * 100}%` }} title={`This week: ${formatHours(thisWeek[i])} h`}>
+            <i className={lastWeek[i] > 0 ? "b2" : "b2 zero"} style={{ height: `${(lastWeek[i] / max) * 100}%` }} title={`Last week: ${formatHours(lastWeek[i])} h`} />
+            <i className={thisWeek[i] > 0 ? undefined : "zero"} style={{ height: `${(thisWeek[i] / max) * 100}%` }} title={`This week: ${formatHours(thisWeek[i])} h`}>
               {i === top && thisWeek[i] > 0 && <b className="tag">{formatHours(thisWeek[i])} h</b>}
             </i>
           </div>
@@ -52,10 +52,12 @@ export function WeeklyAreas({ series, weekStarts }: { series: { id: string; colo
   const [ref, { w, h }] = useWidth<SVGSVGElement>();
   const base = h - 22;
   const n = weekStarts.length;
-  const max = Math.max(1, ...series.flatMap((s) => s.values));
+  const peak = Math.max(0, ...series.flatMap((s) => s.values));
+  const max = Math.max(1, peak);
   const x = (i: number) => 10 + (i * (w - 20)) / Math.max(1, n - 1);
   const y = (v: number) => base - (v / max) * (base - 16);
-  const step = w < 420 ? 2 : 1;
+  // Room for about one "Dec 14" label per 60px; count back from the latest week so it always shows.
+  const step = Math.max(1, Math.ceil(n / Math.max(1, Math.floor((w - 20) / 60))));
   return (
     <svg ref={ref} className="area" role="img" aria-label="Weekly study hours by class over recent weeks" preserveAspectRatio="none">
       <line x1={0} x2={w} y1={base} y2={base} stroke="var(--line)" />
@@ -76,15 +78,21 @@ export function WeeklyAreas({ series, weekStarts }: { series: { id: string; colo
         );
       })}
       {weekStarts.map((d, i) =>
-        i % step === 0 || i === n - 1 ? (
+        (n - 1 - i) % step === 0 ? (
           <text key={i} x={x(i)} y={h - 5} textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"}>
             {MONTHS[d.getMonth()]} {d.getDate()}
           </text>
         ) : null,
       )}
-      <text x={w - 2} y={12} textAnchor="end">
-        peak {formatHours(max)} h
-      </text>
+      {peak > 0 ? (
+        <text x={w - 2} y={12} textAnchor="end">
+          peak {formatHours(peak)} h
+        </text>
+      ) : (
+        <text x={w / 2} y={base / 2} textAnchor="middle">
+          Study hours will show here week by week
+        </text>
+      )}
     </svg>
   );
 }

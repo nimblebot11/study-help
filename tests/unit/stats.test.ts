@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Assignment, StudySession } from "@/lib/types";
-import { courseGrade, dailyHours, formatGrade, formatHours, isExam, overdue, parseGrade, streakDays, termStatus, upcoming, weekHours } from "@/lib/stats";
+import { courseGrade, dailyHours, formatGrade, formatHours, isExam, overdue, parseGrade, plural, streakDays, termStatus, unitWord, upcoming, weekHours } from "@/lib/stats";
 
 const now = new Date(2026, 11, 16, 12); // Wednesday Dec 16 2026
 const at = (y: number, m: number, d: number, h = 10) => new Date(y, m, d, h).toISOString();
@@ -79,6 +79,21 @@ describe("grades", () => {
     expect(courseGrade(list, "a")).toEqual({ percent: 73.3, earned: 88, possible: 120 });
     expect(courseGrade(list, "c")).toBeNull();
   });
+  it("reads leading-decimal numbers and caps huge ones", () => {
+    expect(parseGrade(".5/1", null)).toEqual({ score: 0.5, points: 1 });
+    expect(parseGrade(".5", 2)).toEqual({ score: 0.5, points: 2 });
+    expect(parseGrade("99999/99999", null)).toEqual({ score: 99999, points: 99999 });
+    expect(parseGrade("100000/5", null)).toHaveProperty("error");
+    expect(parseGrade("5/100000", null)).toHaveProperty("error");
+    expect(parseGrade("100000", 5)).toHaveProperty("error");
+  });
+  it("counts 0-point items as extra credit", () => {
+    expect(parseGrade("3", 0)).toEqual({ score: 3, points: 0 });
+    const list = [asg({ score: 18, points: 20 }), asg({ score: 2, points: 0 })];
+    expect(courseGrade(list, "a")).toEqual({ percent: 100, earned: 20, possible: 20 });
+    expect(courseGrade([asg({ score: 2, points: 0 })], "a")).toBeNull();
+    expect(formatGrade({ score: 2, points: 0 })).toBe("2/0");
+  });
   it("formats a stored grade", () => {
     expect(formatGrade({ score: 18, points: 20 })).toBe("18/20");
     expect(formatGrade({ score: null, points: 20 })).toBe("");
@@ -98,5 +113,22 @@ describe("semester", () => {
   it("knows when it is over or unset", () => {
     expect(termStatus(p, new Date(2027, 4, 15))).toEqual({ kind: "after" });
     expect(termStatus({ term_start: null, term_end: null }, now)).toEqual({ kind: "unset" });
+  });
+});
+
+describe("graded work", () => {
+  it("is never overdue", () => {
+    const late = asg({ due_date: "2026-12-01" });
+    const graded = asg({ due_date: "2026-12-01", score: 8, points: 10 });
+    expect(overdue([late, graded], now)).toEqual([late]);
+  });
+});
+
+describe("plural", () => {
+  it("uses the singular for exactly one", () => {
+    expect(plural("1", "hour")).toBe("1 hour");
+    expect(plural(1.5, "hour")).toBe("1.5 hours");
+    expect(plural("0", "hour")).toBe("0 hours");
+    expect(unitWord(1, "hour")).toBe("hour");
   });
 });

@@ -10,7 +10,8 @@ import { overdue, upcoming } from "@/lib/stats";
 export default function CalendarPage() {
   const { data } = useData();
   const now = useNow();
-  const list = [...overdue(data.assignments, now), ...upcoming(data.assignments, now, 30)];
+  const late = overdue(data.assignments, now);
+  const list = [...late, ...upcoming(data.assignments, now, 30)];
   return (
     <>
       <PageHeader title="Calendar" sub="Every assignment and exam across your classes" />
@@ -18,7 +19,7 @@ export default function CalendarPage() {
         <MonthCalendar now={now} assignments={data.assignments} courses={data.courses} />
       </div>
       <section className="card" style={{ marginTop: 20 }}>
-        <h3 style={{ marginBottom: 8 }}>Next 30 days</h3>
+        <h2 style={{ marginBottom: 8 }}>{late.length ? "Overdue and next 30 days" : "Next 30 days"}</h2>
         {list.length ? (
           <ul className="lst">
             {list.map((a) => (

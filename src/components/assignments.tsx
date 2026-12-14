@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { useData } from "@/lib/data";
-import { daysUntil, relativeDay, shortDate } from "@/lib/dates";
+import { relativeDay, shortDate } from "@/lib/dates";
 import { newId } from "@/lib/ids";
-import { formatGrade, isExam, parseGrade, sortAssignments } from "@/lib/stats";
+import { formatGrade, isExam, isOverdue, MAX_POINTS, parseGrade, sortAssignments } from "@/lib/stats";
+import { useToast } from "@/lib/toast";
 import type { Assignment, AssignmentStatus, Course } from "@/lib/types";
 import { ConfirmButton } from "./confirm-button";
 import { Icon } from "./icon";
@@ -19,7 +20,7 @@ export function CourseChip({ course }: { course?: Course }) {
 }
 
 export function Tags({ a, now }: { a: Assignment; now: Date }) {
-  const late = a.status !== "done" && a.due_date != null && daysUntil(a.due_date, now) < 0;
+  const late = isOverdue(a, now);
   return (
     <>
       {isExam(a.title) && <span className="chip exam">Exam</span>}
@@ -50,6 +51,7 @@ const STATUS: [AssignmentStatus, string][] = [
 
 function GradeInput({ a }: { a: Assignment }) {
   const { saveAssignment } = useData();
+  const toast = useToast();
   const [value, setValue] = useState(formatGrade(a));
   const [error, setError] = useState("");
   const [shown, setShown] = useState(formatGrade(a));
@@ -63,6 +65,7 @@ function GradeInput({ a }: { a: Assignment }) {
     const g = parseGrade(value, a.points);
     if (g && "error" in g) return setError(g.error);
     setError("");
+    if (g && g.points > 0 && g.score > g.points) toast(`That's more than the ${Math.round(g.points * 100) / 100} points this is worth, so it's saved as extra credit.`);
     saveAssignment({ ...a, score: g ? g.score : null, points: g ? g.points : a.points, status: g && a.status !== "done" ? "done" : a.status });
   };
   return (
@@ -150,7 +153,7 @@ export function AddAssignment({ courseId }: { courseId: string }) {
         (e.currentTarget.elements.namedItem("title") as HTMLInputElement).focus();
       }}
     >
-      <h3>Add an assignment or exam</h3>
+      <h2>Add an assignment or exam</h2>
       <label>
         Title
         <input name="title" required maxLength={300} placeholder="Problem set 4" />
@@ -162,7 +165,7 @@ export function AddAssignment({ courseId }: { courseId: string }) {
         </label>
         <label>
           Points
-          <input type="number" name="points" min={0} step="any" />
+          <input type="number" name="points" min={0} max={MAX_POINTS} step="any" />
         </label>
       </div>
       <div>

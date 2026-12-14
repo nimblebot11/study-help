@@ -46,4 +46,14 @@ describe("local store", () => {
     localStorage.setItem("studyhelp:local:v1", "{not json");
     expect((await localStore().load()).courses).toEqual([]);
   });
+  it("survives wrong-shaped saved data", async () => {
+    localStorage.setItem("studyhelp:local:v1", JSON.stringify({ profile: [1], courses: {}, assignments: "x", study_sessions: [null, 3, { id: 5 }, ses] }));
+    const s = await localStore().load();
+    expect(s.courses).toEqual([]);
+    expect(s.assignments).toEqual([]);
+    expect(s.sessions).toEqual([ses]);
+    expect(s.profile.weekly_goal_hours).toBe(15);
+    localStorage.setItem("studyhelp:local:v1", "null");
+    expect((await localStore().load()).courses).toEqual([]);
+  });
 });

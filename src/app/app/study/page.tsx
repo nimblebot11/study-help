@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef, useState } from "react";
 import { HBar } from "@/components/charts";
 import { CourseChip } from "@/components/assignments";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -9,7 +10,7 @@ import { useData } from "@/lib/data";
 import { MONTHS, dateKey, formatClock, parseDateKey } from "@/lib/dates";
 import { useNow } from "@/lib/hooks/use-now";
 import { newId } from "@/lib/ids";
-import { formatHours, totalHours, weekHours } from "@/lib/stats";
+import { formatHours, plural, totalHours, weekHours } from "@/lib/stats";
 import { display, isIdle } from "@/lib/timer";
 import { useTimer } from "@/lib/timer-context";
 import { useToast } from "@/lib/toast";
@@ -19,6 +20,9 @@ export default function StudyPage() {
   const t = useTimer();
   const now = useNow();
   const toast = useToast();
+  // Guards against a double click logging the same time twice.
+  const saving = useRef(false);
+  const [busy, setBusy] = useState(false);
   const { courses, sessions } = data;
   const s = t.state;
   const perCourse = courses.map((c) => ({ c, week: weekHours(sessions, now, 0, c.id), all: totalHours(sessions, c.id) }));
@@ -27,7 +31,7 @@ export default function StudyPage() {
 
   return (
     <>
-      <PageHeader title="Study time" sub={`${formatHours(weekHours(sessions, now))} hours this week · ${formatHours(totalHours(sessions))} hours logged`} />
+      <PageHeader title="Study time" sub={`${plural(formatHours(weekHours(sessions, now)), "hour")} this week · ${plural(formatHours(totalHours(sessions)), "hour")} logged`} />
       <div className="grid row-eq">
         <div className="card">
           <div className="two">
@@ -77,7 +81,7 @@ export default function StudyPage() {
         </div>
 
         <div className="card">
-          <h3 style={{ marginBottom: 10 }}>Hours by class</h3>
+          <h2 style={{ marginBottom: 10 }}>Hours by class</h2>
           {perCourse.length ? perCourse.map((x) => <HBar key={x.c.id} label={x.c.code} value={x.all} max={max} color={x.c.color} />) : <p className="empty">No classes yet.</p>}
           <p className="note" style={{ marginTop: 6 }}>
             Bars show all logged time. This week: {perCourse.map((x) => `${x.c.code} ${formatHours(x.week)} h`).join(" · ") || "none"}
@@ -91,15 +95,23 @@ export default function StudyPage() {
               const course = String(f.get("course") ?? "");
               const day = String(f.get("day") ?? "");
               const minutes = Math.round(Number(f.get("minutes")));
-              if (!course || !day || !(minutes >= 1 && minutes <= 1440)) return;
+              if (saving.current || !course || !day || !(minutes >= 1 && minutes <= 1440)) return;
               const d = parseDateKey(day);
               d.setHours(12);
-              logSession({ id: newId(), course_id: course, started_at: d.toISOString(), minutes, mode: "manual", note: String(f.get("note") ?? "").trim().slice(0, 300) });
-              toast(`Logged ${minutes} min.`);
+              saving.current = true;
+              setBusy(true);
               (e.currentTarget.elements.namedItem("note") as HTMLInputElement).value = "";
+              logSession({ id: newId(), course_id: course, started_at: d.toISOString(), minutes, mode: "manual", note: String(f.get("note") ?? "").trim().slice(0, 300) }).then((ok) => {
+                if (ok) toast(`Logged ${minutes} min.`);
+                // Local saves finish at once, so hold the button briefly to absorb the second click.
+                setTimeout(() => {
+                  saving.current = false;
+                  setBusy(false);
+                }, 800);
+              });
             }}
           >
-            <h3>Log time by hand</h3>
+            <h2>Log time by hand</h2>
             <div className="two">
               <label>
                 Class
@@ -125,7 +137,7 @@ export default function StudyPage() {
               <input name="note" maxLength={300} placeholder="Optional, e.g. library, chapter 5" />
             </label>
             <div>
-              <button className="btn" disabled={!courses.length}>
+              <button className="btn" disabled={!courses.length || busy}>
                 <Icon name="plus" />
                 Log time
               </button>
@@ -135,7 +147,7 @@ export default function StudyPage() {
       </div>
 
       <section className="card" style={{ marginTop: 20 }}>
-        <h3 style={{ marginBottom: 8 }}>Recent sessions</h3>
+        <h2 style={{ marginBottom: 8 }}>Recent sessions</h2>
         {recent.length ? (
           <table className="stack" role="table">
             <thead role="rowgroup">

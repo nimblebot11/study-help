@@ -12,7 +12,10 @@ function watchErrors(page: Page) {
 }
 
 async function addClass(page: Page, code: string, name: string, instructor = "") {
-  await page.getByRole("button", { name: /add (your first )?class/i }).first().click();
+  // On phones the sidebar is replaced by a tab bar, so "Add class" lives on the home screen.
+  const add = page.getByRole("button", { name: /add (your first )?class/i }).filter({ visible: true });
+  if (!(await add.count())) await page.goto("/app");
+  await add.first().click();
   const dialog = page.getByRole("dialog", { name: "Add a class" });
   await dialog.getByLabel("Course code").fill(code);
   await dialog.getByLabel("Class name").fill(name);
@@ -208,4 +211,49 @@ test("no page scrolls sideways on a small phone", async ({ page }) => {
     const width = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(width, `${path} is ${width}px wide`).toBeLessThanOrEqual(360);
   }
+});
+
+test("pages have their own titles, and dialogs keep keyboard focus inside", async ({ page, isMobile }) => {
+  test.skip(isMobile, "keyboard test");
+  await page.goto("/app/settings");
+  await expect(page).toHaveTitle(/^Settings · /);
+  await page.goto("/app");
+  await expect(page).toHaveTitle(/^Welcome · /);
+  const opener = page.getByRole("button", { name: /add (your first )?class/i }).first();
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Add a class" });
+  await expect(dialog).toBeVisible();
+  for (let i = 0; i < 25; i++) {
+    await page.keyboard.press("Tab");
+    expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+});
+
+test("calendar days can be reached with the arrow keys", async ({ page, isMobile }) => {
+  test.skip(isMobile, "keyboard test");
+  await page.goto("/app/calendar");
+  const today = page.getByRole("button", { name: /^Dec 16/ });
+  await today.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("button", { name: /^Dec 17/ })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("button", { name: /^Dec 31/ })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("button", { name: /^Jan 7/ })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Jan 2027" })).toBeVisible();
+});
+
+test("phones get a bottom tab bar", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "phone layout");
+  await page.goto("/app");
+  const tabs = page.getByRole("navigation", { name: "Main" });
+  await expect(tabs).toBeVisible();
+  await tabs.getByRole("link", { name: "Calendar" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Calendar" })).toBeVisible();
+  await expect(tabs.getByRole("link", { name: "Calendar" })).toHaveAttribute("aria-current", "page");
 });

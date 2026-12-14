@@ -15,7 +15,7 @@ function PreviewBars() {
   return (
     <div className="card" style={{ padding: 14 }}>
       <div className="ch" style={{ marginBottom: 0 }}>
-        <h3>Hours by day</h3>
+        <b style={{ fontWeight: 500 }}>Hours by day</b>
       </div>
       <div className="bars" style={{ height: 150, minHeight: 150, marginTop: 10 }} aria-hidden>
         {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, i) => (
@@ -41,7 +41,7 @@ export default function Landing() {
           {APP_NAME}
         </Link>
         <div className="acts">
-          <Link href="/login" className="btn ghost sm" style={{ color: "#fff", borderColor: "rgba(255,255,255,.35)" }}>
+          <Link href="/login" className="btn ghost sm nav-signin" style={{ color: "#fff", borderColor: "rgba(255,255,255,.35)" }}>
             Sign in
           </Link>
           <Link href="/login?mode=signup" className="btn sm">
@@ -49,6 +49,7 @@ export default function Landing() {
           </Link>
         </div>
       </header>
+      <main>
       <section className="hero">
         <div className="hero-in">
           <div style={{ paddingBottom: 48 }}>
@@ -63,8 +64,8 @@ export default function Landing() {
               </Link>
             </div>
           </div>
-          <div className="shot" aria-label="Preview of the dashboard">
-            <div className="grid kpis" style={{ gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 12, marginBottom: 12 }}>
+          <div className="shot" role="img" aria-label="Preview of the dashboard: hours studied, work due and study streak, with a chart of hours by day">
+            <div className="grid shot-kpis">
               <div className="card kpi dark" style={{ minHeight: 96 }}>
                 <div className="h">Studied this week</div>
                 <div className="v">
@@ -86,7 +87,10 @@ export default function Landing() {
           </div>
         </div>
       </section>
-      <section className="features">
+      <section className="features" aria-labelledby="features-h">
+        <h2 id="features-h" className="sr-only">
+          What it does
+        </h2>
         {FEATURES.map((f) => (
           <div key={f.title} className="card">
             <div className="feat-ic">
@@ -97,6 +101,7 @@ export default function Landing() {
           </div>
         ))}
       </section>
+      </main>
       <footer className="footer">
         © {APP_NAME}. Not affiliated with Instructure or Canvas.
       </footer>

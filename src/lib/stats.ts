@@ -56,23 +56,29 @@ export function upcoming(assignments: Assignment[], now: Date, days: number, cou
     .sort(byDue);
 }
 
-/** Not-done work whose due date has passed. */
+/** Past due: not done, not graded, and its due date has passed. */
+export function isOverdue(a: Assignment, now: Date): boolean {
+  return a.status !== "done" && a.score == null && !!a.due_date && daysUntil(a.due_date, now) < 0;
+}
+
+/** Not-done, ungraded work whose due date has passed. */
 export function overdue(assignments: Assignment[], now: Date, courseId?: string): Assignment[] {
-  return assignments
-    .filter((a) => a.status !== "done" && a.due_date && daysUntil(a.due_date, now) < 0 && (!courseId || a.course_id === courseId))
-    .sort(byDue);
+  return assignments.filter((a) => isOverdue(a, now) && (!courseId || a.course_id === courseId)).sort(byDue);
 }
 
 export function isExam(title: string): boolean {
   return /\b(exam|midterm|final|test)s?\b/i.test(title);
 }
 
-/** Percent of points earned across graded work (assignments with both a score and points). */
+/**
+ * Percent of points earned across graded work (assignments with both a score and points).
+ * A scored item worth 0 points is extra credit: its score adds to earned but not to possible.
+ */
 export function courseGrade(assignments: Assignment[], courseId: string): { percent: number; earned: number; possible: number } | null {
   let earned = 0;
   let possible = 0;
   for (const a of assignments) {
-    if (a.course_id !== courseId || a.score == null || !a.points) continue;
+    if (a.course_id !== courseId || a.score == null || a.points == null) continue;
     earned += a.score;
     possible += a.points;
   }
@@ -85,28 +91,40 @@ export function courseGrade(assignments: Assignment[], courseId: string): { perc
  * Returns the score and points to store, null to clear the grade, or an error message.
  */
 export function parseGrade(input: string, points: number | null): { score: number; points: number } | null | { error: string } {
+  const g = readGrade(input, points);
+  if (g && !("error" in g) && (g.score > MAX_POINTS || g.points > MAX_POINTS)) return { error: `Scores and points can be at most ${MAX_POINTS}.` };
+  return g;
+}
+
+/** Largest score or points value the database can store (numeric(8,2)). */
+export const MAX_POINTS = 99999;
+
+const NUM = String.raw`(\d+(?:\.\d+)?|\.\d+)`;
+
+function readGrade(input: string, points: number | null): { score: number; points: number } | null | { error: string } {
   const t = input.trim();
   if (!t) return null;
-  let m = t.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);
+  let m = t.match(new RegExp(`^${NUM}\\s*\\/\\s*${NUM}$`));
   if (m) {
     const [s, p] = [Number(m[1]), Number(m[2])];
     if (p <= 0) return { error: "Points possible must be more than 0." };
     return { score: s, points: p };
   }
-  m = t.match(/^(\d+(?:\.\d+)?)\s*%$/);
+  m = t.match(new RegExp(`^${NUM}\\s*%$`));
   if (m) {
     const p = points && points > 0 ? points : 100;
     return { score: Math.round(((Number(m[1]) * p) / 100) * 100) / 100, points: p };
   }
-  if (/^\d+(?:\.\d+)?$/.test(t)) {
-    if (!points) return { error: "Add the points possible, or type it like 18/20." };
+  if (new RegExp(`^${NUM}$`).test(t)) {
+    // 0 points possible means extra credit, so a bare score is fine.
+    if (points == null) return { error: "Add the points possible, or type it like 18/20." };
     return { score: Number(t), points };
   }
   return { error: "Type a grade like 18/20, 90% or 18." };
 }
 
 export function formatGrade(a: Pick<Assignment, "score" | "points">): string {
-  if (a.score == null || !a.points) return "";
+  if (a.score == null || a.points == null) return "";
   return `${trim(a.score)}/${trim(a.points)}`;
 }
 
@@ -126,6 +144,16 @@ export function termStatus(p: Pick<Profile, "term_start" | "term_end">, now: Dat
   const week = Math.floor(-toStart / 7) + 1;
   const totalWeeks = p.term_end ? Math.ceil((daysUntil(p.term_end, parseDateKey(p.term_start)) + 1) / 7) : null;
   return { kind: "during", week, totalWeeks };
+}
+
+/** The unit word for a count (already formatted or numeric): "hour" for 1, "hours" otherwise. */
+export function unitWord(n: number | string, unit: string): string {
+  return Number(n) === 1 ? unit : `${unit}s`;
+}
+
+/** "1 hour", "2 hours", "1.5 hours". */
+export function plural(n: number | string, unit: string): string {
+  return `${n} ${unitWord(n, unit)}`;
 }
 
 export function formatHours(h: number): string {

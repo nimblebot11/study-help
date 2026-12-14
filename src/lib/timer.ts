@@ -74,3 +74,54 @@ export function tick(s: TimerState, now: number): { state: TimerState; logs: Log
   if (elapsed(s, now) < BREAK_MS) return { state: s, logs: [], event: null };
   return { state: { ...initialTimer, courseId: s.courseId, mode: s.mode }, logs: [], event: "break-done" };
 }
+
+/** True when two saved timers describe the same run (used to tell if another tab changed it). */
+export function sameTimer(a: TimerState, b: TimerState): boolean {
+  return (
+    a.courseId === b.courseId &&
+    a.mode === b.mode &&
+    a.running === b.running &&
+    a.segmentStart === b.segmentStart &&
+    a.banked === b.banked &&
+    a.phase === b.phase &&
+    a.blockStart === b.blockStart
+  );
+}
+
+/** Reads a saved timer; anything unreadable becomes the initial timer. */
+export function parseTimer(raw: string | null): TimerState {
+  try {
+    const v = JSON.parse(raw ?? "null");
+    if (v && typeof v === "object" && (v.mode === "stopwatch" || v.mode === "pomodoro")) {
+      const s = { ...initialTimer, ...v } as TimerState;
+      const num = (n: unknown) => typeof n === "number" && Number.isFinite(n);
+      if ((s.courseId === null || typeof s.courseId === "string") && typeof s.running === "boolean" && num(s.segmentStart) && num(s.banked) && num(s.blockStart) && (s.phase === "focus" || s.phase === "break"))
+        return { courseId: s.courseId, mode: s.mode, running: s.running, segmentStart: s.segmentStart, banked: s.banked, phase: s.phase, blockStart: s.blockStart };
+    }
+  } catch {
+    /* ignore */
+  }
+  return initialTimer;
+}
+
+/** Reads a saved log entry (a long session waiting for confirmation), or null. */
+export function parseLogEntry(raw: string | null): LogEntry | null {
+  try {
+    const v = JSON.parse(raw ?? "null");
+    if (v && typeof v === "object" && typeof v.courseId === "string" && Number.isFinite(v.startedAt) && Number.isFinite(v.minutes) && v.minutes >= 1 && (v.mode === "stopwatch" || v.mode === "pomodoro"))
+      return { courseId: v.courseId, startedAt: v.startedAt, minutes: v.minutes, mode: v.mode };
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+/** Points an idle timer (nothing running or banked) at a class; leaves a timer in use alone. */
+export function prefer(s: TimerState, courseId: string): TimerState {
+  return isIdle(s) && s.phase === "focus" && s.courseId !== courseId ? { ...s, courseId } : s;
+}
+
+/** True when switching to `courseId` would carry over time banked for another class. */
+export function holdsOtherClass(s: TimerState, courseId: string): boolean {
+  return !s.running && !isIdle(s) && s.courseId !== null && s.courseId !== courseId;
+}

@@ -9,17 +9,27 @@ export const LOCAL_USER_ID = "00000000-0000-4000-8000-000000000000";
 
 type Shape = Omit<Snapshot, "sessions"> & { study_sessions: Snapshot["sessions"] };
 
+function isObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+/** Keeps only entries that look like rows (objects with a string id); anything else becomes []. */
+function rows(v: unknown): unknown[] {
+  return Array.isArray(v) ? v.filter((r) => isObject(r) && typeof r.id === "string") : [];
+}
+
 function read(): Shape {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      const v = JSON.parse(raw) as Partial<Shape>;
+      const v: unknown = JSON.parse(raw);
+      const o = isObject(v) ? v : {};
       return {
-        profile: { ...emptyProfile(LOCAL_USER_ID), ...v.profile },
-        courses: v.courses ?? [],
-        assignments: v.assignments ?? [],
-        study_sessions: v.study_sessions ?? [],
-      };
+        profile: { ...emptyProfile(LOCAL_USER_ID), ...(isObject(o.profile) ? o.profile : {}) },
+        courses: rows(o.courses),
+        assignments: rows(o.assignments),
+        study_sessions: rows(o.study_sessions),
+      } as Shape;
     }
   } catch {
     /* unreadable: start empty */

@@ -57,6 +57,16 @@ export function DataProvider({ store, initial, children }: { store: Store; initi
     reload();
   }, [store, reload]);
 
+  // Local mode: another tab of the app changed the saved data, so load it again.
+  useEffect(() => {
+    if (store.kind !== "local") return;
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "studyhelp:local:v1") reload();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [store.kind, reload]);
+
   const run = useCallback(
     async (apply: (d: Snapshot) => Snapshot, save: () => Promise<void>, what: string) => {
       setData(apply);

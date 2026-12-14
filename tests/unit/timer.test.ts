@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BREAK_MS, FOCUS_MS, display, initialTimer, pause, start, stop, tick, type TimerState } from "@/lib/timer";
+import { BREAK_MS, FOCUS_MS, display, holdsOtherClass, initialTimer, parseLogEntry, parseTimer, pause, prefer, sameTimer, start, stop, tick, type TimerState } from "@/lib/timer";
 
 const MIN = 60_000;
 const T0 = 1_800_000_000_000;
@@ -63,5 +63,43 @@ describe("pomodoro", () => {
   it("never logs break time on stop", () => {
     const onBreak = tick(start(pomo, T0, "c1"), T0 + FOCUS_MS).state;
     expect(stop(onBreak, T0 + FOCUS_MS + 3 * MIN).log).toBeNull();
+  });
+});
+
+describe("sharing the timer between tabs", () => {
+  it("round-trips a saved timer and rejects junk", () => {
+    const s = start(initialTimer, T0, "c1");
+    expect(parseTimer(JSON.stringify(s))).toEqual(s);
+    expect(parseTimer(null)).toEqual(initialTimer);
+    expect(parseTimer("{bad")).toEqual(initialTimer);
+    expect(parseTimer(JSON.stringify({ mode: "stopwatch", banked: "x" }))).toEqual(initialTimer);
+  });
+  it("tells when another tab has moved the timer on", () => {
+    const s = start(initialTimer, T0, "c1");
+    expect(sameTimer(parseTimer(JSON.stringify(s)), s)).toBe(true);
+    const handled = tick(start({ ...initialTimer, mode: "pomodoro" }, T0, "c1"), T0 + FOCUS_MS).state;
+    expect(sameTimer(handled, start({ ...initialTimer, mode: "pomodoro" }, T0, "c1"))).toBe(false);
+    expect(sameTimer(stop(s, T0 + 5 * MIN).state, s)).toBe(false);
+  });
+  it("reads a saved long session waiting for confirmation", () => {
+    const e = { courseId: "c1", startedAt: T0, minutes: 300, mode: "stopwatch" as const };
+    expect(parseLogEntry(JSON.stringify(e))).toEqual(e);
+    expect(parseLogEntry(null)).toBeNull();
+    expect(parseLogEntry(JSON.stringify({ courseId: "c1", minutes: "x" }))).toBeNull();
+  });
+});
+
+describe("choosing a class", () => {
+  it("prefer only moves an idle timer", () => {
+    expect(prefer(initialTimer, "c2").courseId).toBe("c2");
+    const paused = pause(start(initialTimer, T0, "c1"), T0 + 5 * MIN);
+    expect(prefer(paused, "c2")).toBe(paused);
+  });
+  it("knows when paused time belongs to another class", () => {
+    const paused = pause(start(initialTimer, T0, "c1"), T0 + 5 * MIN);
+    expect(holdsOtherClass(paused, "c2")).toBe(true);
+    expect(holdsOtherClass(paused, "c1")).toBe(false);
+    expect(holdsOtherClass(start(initialTimer, T0, "c1"), "c2")).toBe(false);
+    expect(holdsOtherClass({ ...initialTimer, courseId: "c1" }, "c2")).toBe(false);
   });
 });

@@ -11,7 +11,7 @@ import { AssignmentLine, CourseChip } from "@/components/assignments";
 import { useData } from "@/lib/data";
 import { MONTHS, shortDate, weekStart } from "@/lib/dates";
 import { useNow } from "@/lib/hooks/use-now";
-import { courseGrade, dailyHours, formatHours, overdue, streakDays, termStatus, upcoming, weekHours } from "@/lib/stats";
+import { courseGrade, dailyHours, formatHours, overdue, streakDays, termStatus, unitWord, upcoming, weekHours } from "@/lib/stats";
 
 export default function Dashboard() {
   const { data } = useData();
@@ -37,7 +37,7 @@ export default function Dashboard() {
 
   return (
     <>
-      <PageHeader title={title} lead={lead} sub={`${formatHours(total)} of ${goal} study hours this week · ${soon.length} due in the next two weeks`} />
+      <PageHeader doc="Home" title={title} lead={lead} sub={`${formatHours(total)} of ${goal} study ${unitWord(goal, "hour")} this week · ${soon.length} due in the next two weeks`} />
       <div className="grid">
         <div className="grid kpis">
           <div className="card kpi dark">
@@ -46,7 +46,7 @@ export default function Dashboard() {
             </div>
             <div className="v">
               {formatHours(total)}
-              <small>hours</small>
+              <small>{unitWord(formatHours(total), "hour")}</small>
             </div>
           </div>
           <div className="card kpi">
@@ -64,7 +64,7 @@ export default function Dashboard() {
               {Math.min(999, Math.round((total / goal) * 100))}
               <small>%</small>
             </div>
-            <div className="foot">{goal} hours a week</div>
+            <div className="foot">{goal} {unitWord(goal, "hour")} a week</div>
           </div>
           <div className="card kpi">
             <div className="h">
@@ -80,7 +80,7 @@ export default function Dashboard() {
         <div className="grid row2">
           <div className="card fill">
             <div className="ch">
-              <h3>Hours by day</h3>
+              <h2>Hours by day</h2>
               <div className="legend">
                 <span>
                   <i style={{ background: "var(--acc)" }} />
@@ -98,7 +98,7 @@ export default function Dashboard() {
             <WeekBars thisWeek={thisWeek} lastWeek={lastWeek} />
           </div>
           <div className="card">
-            <h3>Weekly goal</h3>
+            <h2>Weekly goal</h2>
             <Donut percent={(total / goal) * 100} />
             <ul className="lst">
               {courses.map((c) => (
@@ -119,7 +119,7 @@ export default function Dashboard() {
         <div className="grid row3">
           <div className="card fill">
             <div className="ch">
-              <h3>Weekly hours by class, last 8 weeks</h3>
+              <h2>Weekly hours by class, last 8 weeks</h2>
               <div className="legend">
                 {courses.map((c) => (
                   <span key={c.id}>
@@ -138,7 +138,7 @@ export default function Dashboard() {
 
         <div className="card">
           <div className="ch">
-            <h3>Coming up</h3>
+            <h2>Coming up</h2>
             <Link href="/app/calendar" className="note">
               Calendar
             </Link>

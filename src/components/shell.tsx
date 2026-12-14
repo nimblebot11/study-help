@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { APP_NAME } from "@/lib/brand";
 import { useAuth } from "@/lib/auth";
 import { useData } from "@/lib/data";
 import { formatClock } from "@/lib/dates";
@@ -28,6 +29,9 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className="app">
+      <a href="#main" className="skip">
+        Skip to content
+      </a>
       <aside className="side">
         <div className="prof">
           <div className="avatar" aria-hidden>
@@ -57,36 +61,51 @@ export function Shell({ children }: { children: ReactNode }) {
               {c.code || c.name}
             </Link>
           ))}
-          <Link
-            href="#"
-            className="muted"
-            onClick={(e) => {
-              e.preventDefault();
-              setAdding(true);
-            }}
-          >
+          <button type="button" className="muted" onClick={() => setAdding(true)}>
             <Icon name="plus" />
             Add class
-          </Link>
+          </button>
           <Link href="/app/settings" aria-current={here("/app/settings")}>
             <Icon name="gear" />
             Settings
           </Link>
         </nav>
       </aside>
-      <main>{children}</main>
+      <main id="main" tabIndex={-1}>
+        {children}
+      </main>
+      {/* Phones and small tablets: a bottom tab bar instead of the sidebar. Classes are on Home. */}
+      <nav className="tabbar" aria-label="Main">
+        <Link href="/app" aria-current={here("/app") ?? here("/app/classes", false)}>
+          <Icon name="home" />
+          Home
+        </Link>
+        <Link href="/app/study" aria-current={here("/app/study")}>
+          <Icon name="clock" />
+          Study
+        </Link>
+        <Link href="/app/calendar" aria-current={here("/app/calendar")}>
+          <Icon name="cal" />
+          Calendar
+        </Link>
+        <Link href="/app/settings" aria-current={here("/app/settings")}>
+          <Icon name="gear" />
+          Settings
+        </Link>
+      </nav>
       {adding && <CourseForm onClose={() => setAdding(false)} />}
     </div>
   );
 }
 
 /** Page title row with the always-visible mini timer. */
-export function PageHeader({ title, lead, sub, eyebrow }: { title: ReactNode; lead?: ReactNode; sub?: ReactNode; eyebrow?: ReactNode }) {
+export function PageHeader({ title, lead, sub, eyebrow, doc }: { title: ReactNode; lead?: ReactNode; sub?: ReactNode; eyebrow?: ReactNode; doc?: string }) {
   const t = useTimer();
   const { data } = useData();
   const c = data.courses.find((x) => x.id === t.state.courseId);
   return (
     <div className="top">
+      <title>{`${doc ?? (typeof title === "string" ? title : "Home")} · ${APP_NAME}`}</title>
       <div className="titles">
         {eyebrow}
         <h1>{title}</h1>
